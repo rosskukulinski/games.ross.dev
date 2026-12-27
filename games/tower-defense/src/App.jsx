@@ -256,7 +256,9 @@ export default function App() {
           <h1>{won ? 'Kingdom holds' : 'They got through'}</h1>
           <p className="tagline">
             {won
-              ? 'Not one piece reached the far edge. The board is yours.'
+              ? (lives === START_LIVES
+                ? 'Not one piece reached the far edge. The board is yours.'
+                : `Held with ${lives} ${lives === 1 ? 'life' : 'lives'} to spare. The board is yours.`)
               : 'Your last life ran out. Reset the pieces and try a different layout.'}
           </p>
           <div className="stats-grid">

@@ -7,6 +7,9 @@ export function updateGame(gs, dt, updateUi) {
 
   updateSpawning(gs, dt);
   updateEnemies(gs, dt, updateUi);
+  // The last life can go to the last enemy on the board. Stop here, or the
+  // empty board reads as a cleared wave: a bonus, and on wave 20 a win.
+  if (gs.phase !== 'playing') return;
   updateTowers(gs, dt);
   updateProjectiles(gs, dt, updateUi);
   updateEffects(gs, dt);

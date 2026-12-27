@@ -5,13 +5,6 @@ export const CELL = 40;
 export const COLS = CANVAS_W / CELL; // 20
 export const ROWS = CANVAS_H / CELL; // 15
 
-// Colors
-export const COLOR_GRASS_A = '#4a7c3f';
-export const COLOR_GRASS_B = '#3d6b34';
-export const COLOR_PATH = '#8b6f47';
-export const COLOR_PATH_BORDER = '#6b5535';
-export const COLOR_GRID_LINE = 'rgba(255,255,255,0.06)';
-
 // Tower definitions
 export const TOWERS = {
   archer: {
