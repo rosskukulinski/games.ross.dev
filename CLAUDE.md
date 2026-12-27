@@ -10,6 +10,7 @@ games.ross.dev/
   games/            # Each game in its own directory
   multiplayer-server/  # Cloudflare Worker + Durable Object for real-time multiplayer
   scripts/          # Build orchestrator
+  tests/            # Score API tests (npm test); never copied into dist/
   dist/             # Build output (gitignored)
   .github/          # CI/CD workflows + Claude integration
 ```
@@ -78,6 +79,8 @@ npm run serve        # Serve dist/ locally
 npm run dev          # Build then serve
 npm run clean        # Remove dist/
 
+npm test             # Score API tests + coverage (run `npm ci` first; Node 22)
+
 npm run db:local     # Create/migrate a local D1 database for the leaderboard
 npm run dev:api      # Serve dist/ with the Pages Functions + local D1 bound
 npm run db:migrate   # Apply db/migrations to the remote D1 database
@@ -116,6 +119,13 @@ landing/leaderboard/index.html
 
 The D1 binding (`DB`) is configured in the Cloudflare Pages dashboard, not in
 git. Without it the API returns 503 and the games play normally.
+
+`npm test` runs `tests/` with Node's built-in runner: example tests for each
+handler, plus `fast-check` property tests that throw arbitrary input at the
+validation. They run the real SQL against an in-memory SQLite database
+(`tests/helpers/d1.mjs`), so they need no network, secrets or wrangler. Look up
+a slug from a request or the database with `findGame(slug)`, not `GAMES[slug]`,
+which also matches inherited names such as `constructor`.
 
 ## Build System
 

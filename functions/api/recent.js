@@ -1,6 +1,6 @@
 // GET /api/recent — the latest scores posted, newest first.
 
-import { GAMES, json, readLimit, requireDb } from '../_lib/arcade.js';
+import { findGame, json, readLimit, requireDb } from '../_lib/arcade.js';
 
 export async function onRequestGet({ request, env }) {
   const unconfigured = requireDb(env);
@@ -18,8 +18,8 @@ export async function onRequestGet({ request, env }) {
     .all();
 
   const entries = (results || [])
-    .filter((row) => GAMES[row.game])
-    .map((row) => ({ ...row, gameName: GAMES[row.game].name }));
+    .filter((row) => findGame(row.game))
+    .map((row) => ({ ...row, gameName: findGame(row.game).name }));
 
   return json({ entries });
 }
