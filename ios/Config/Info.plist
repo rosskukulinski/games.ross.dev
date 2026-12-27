@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Standard keys come from INFOPLIST_KEY_* build settings in project.yml. -->
+	<key>ArcadeOTAHost</key>
+	<string>$(ARCADE_OTA_HOST)</string>
+	<key>ArcadeAPIHost</key>
+	<string>$(ARCADE_API_HOST)</string>
+	<!-- One window: two would play over each other and share one set of saves. -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>

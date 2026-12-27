@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Generates the PWA app icons into landing/icons/app/.
+ * Generates the PWA app icons into landing/icons/app/, and the native iOS app's
+ * icon into its asset catalog.
  *
  * Rasterizes an arcade joystick on the site's purple→pink gradient. Written
  * against zlib only so it runs anywhere `npm run build` does — no image
@@ -13,6 +14,7 @@ const path = require('path');
 const zlib = require('zlib');
 
 const OUT_DIR = path.join(__dirname, '..', 'landing', 'icons', 'app');
+const IOS_DIR = path.join(__dirname, '..', 'ios', 'App', 'Assets.xcassets', 'AppIcon.appiconset');
 
 // Site palette, from landing/styles.css.
 const PURPLE = [124, 58, 237];
@@ -51,13 +53,14 @@ function lerp(a, b, t) {
  * Colour of the icon at unit point (px, py), or null for transparent.
  * `inset` shrinks the artwork toward the centre so maskable icons keep their
  * content inside the safe zone; `bleed` fills the corners instead of rounding
- * them (iOS and Android apply their own mask).
+ * them (iOS and Android apply their own mask). `flat` swaps the gradient for
+ * solid purple.
  */
-function sample(px, py, { inset, bleed }) {
+function sample(px, py, { inset, bleed, flat }) {
   // Background: rounded square with a 135° gradient.
   const bgCoverage = bleed ? 1 : roundedRectCoverage(px, py, 0.5, 0.5, 1, 1, 0.22);
   if (!bgCoverage) return null;
-  const background = lerp(PURPLE, PINK, Math.min(1, Math.max(0, (px + py) / 2)));
+  const background = flat ? PURPLE : lerp(PURPLE, PINK, Math.min(1, Math.max(0, (px + py) / 2)));
 
   // Artwork coordinates, scaled about the centre.
   const ax = (px - 0.5) / inset + 0.5;
@@ -82,13 +85,14 @@ function sample(px, py, { inset, bleed }) {
 
 // --- PNG encoding ---
 
-function encodePng(width, height, rgba) {
+/** `channels` is 4 for RGBA or 3 for RGB, which has no alpha at all. */
+function encodePng(width, height, pixels, channels) {
   // One filter byte (0 = None) per scanline, then the row's pixels.
-  const stride = width * 4;
+  const stride = width * channels;
   const raw = Buffer.alloc((stride + 1) * height);
   for (let y = 0; y < height; y++) {
     raw[y * (stride + 1)] = 0;
-    rgba.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+    pixels.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
   }
 
   const chunk = (type, data) => {
@@ -104,7 +108,7 @@ function encodePng(width, height, rgba) {
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // colour type: RGBA
+  ihdr[9] = channels === 4 ? 6 : 2; // colour type: RGBA or RGB
   // bytes 10-12: deflate compression, adaptive filtering, no interlace — all 0.
 
   return Buffer.concat([
@@ -166,7 +170,11 @@ function render(size, opts) {
       rgba[i + 3] = Math.round(a / samples);
     }
   }
-  return encodePng(size, size, rgba);
+  if (!opts.opaque) return encodePng(size, size, rgba, 4);
+
+  const rgb = Buffer.alloc(size * size * 3);
+  for (let i = 0; i < size * size; i++) rgba.copy(rgb, i * 3, i * 4, i * 4 + 3);
+  return encodePng(size, size, rgb, 3);
 }
 
 const OUTPUTS = [
@@ -176,11 +184,13 @@ const OUTPUTS = [
   { file: 'icon-maskable-512.png', size: 512, inset: 0.78, bleed: true },
   // iOS applies its own squircle mask and does not support transparency.
   { file: 'apple-touch-icon.png', size: 180, inset: 0.88, bleed: true },
+  // Native app: Xcode derives every size from this one and rejects any alpha.
+  { file: 'icon-1024.png', dir: IOS_DIR, size: 1024, inset: 0.88, bleed: true, flat: true, opaque: true },
 ];
 
-fs.mkdirSync(OUT_DIR, { recursive: true });
-for (const { file, size, inset, bleed } of OUTPUTS) {
-  const png = render(size, { inset, bleed });
-  fs.writeFileSync(path.join(OUT_DIR, file), png);
+for (const { file, dir = OUT_DIR, size, ...opts } of OUTPUTS) {
+  const png = render(size, opts);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, file), png);
   console.log(`✅ ${file} (${size}×${size}, ${(png.length / 1024).toFixed(1)} KB)`);
 }

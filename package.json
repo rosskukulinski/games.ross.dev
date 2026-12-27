@@ -11,7 +11,12 @@
     "clean": "rm -rf dist",
     "dev:api": "wrangler pages dev dist --d1 DB=arcade-scores",
     "db:local": "wrangler d1 execute DB --local -c db/wrangler.dev.toml --persist-to .wrangler/state --file db/migrations/0001_init.sql -y",
-    "db:migrate": "wrangler d1 execute arcade-scores --remote --file db/migrations/0001_init.sql"
+    "db:migrate": "wrangler d1 execute arcade-scores --remote --file db/migrations/0001_init.sql",
+    "ios:prepare": "ios/scripts/prepare.sh",
+    "ios:project": "cd ios && xcodegen generate",
+    "ios:typecheck": "ios/scripts/typecheck.sh",
+    "ios:build-sim": "xcodebuild build -project ios/Arcade.xcodeproj -scheme Arcade -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO",
+    "ios:publish": "npm run ios:prepare && npm run ios:project && ota publish"
   },
   "devDependencies": {
     "wrangler": "^4.118.0"

@@ -10,6 +10,7 @@ games.ross.dev/
   games/            # Each game in its own directory
   multiplayer-server/  # Cloudflare Worker + Durable Object for real-time multiplayer
   scripts/          # Build orchestrator
+  ios/              # Native iPad/iPhone app: a web view with dist/ bundled inside
   dist/             # Build output (gitignored)
   .github/          # CI/CD workflows + Claude integration
 ```
@@ -81,6 +82,12 @@ npm run clean        # Remove dist/
 npm run db:local     # Create/migrate a local D1 database for the leaderboard
 npm run dev:api      # Serve dist/ with the Pages Functions + local D1 bound
 npm run db:migrate   # Apply db/migrations to the remote D1 database
+
+npm run ios:prepare    # Build, then copy dist/ to ios/www/ (needs MP_SERVER_URL)
+npm run ios:project    # Generate ios/Arcade.xcodeproj (needs xcodegen)
+npm run ios:typecheck  # Swift tests + app type-check; no Xcode needed
+npm run ios:build-sim  # Unsigned simulator build (needs Xcode)
+npm run ios:publish    # Ross only: prepare, generate, sign and upload with ota
 ```
 
 The build script uses content-hash caching (`.build-cache.json`, gitignored) to skip unchanged games. It hashes all source files in each game directory and only rebuilds when the hash changes, `dist/<game>/` is missing, or the build script itself changes. Dependency installs (`npm ci`) are also skipped when `package-lock.json` hasn't changed.
@@ -167,6 +174,22 @@ it sits inside `env(safe-area-inset-*)` to clear the notch.
 - **Production**: Push to `main` → GitHub Actions deploys to Cloudflare Pages at `games.ross.dev`
 - **PR Previews**: Open a PR → preview deployed to `<branch>.games-ross-dev.pages.dev`
 - Secrets needed: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
+
+## Native iOS App
+
+`ios/` is a thin Swift shell around a `WKWebView` that serves `dist/` from inside
+the app, so every game plays with no network from the first launch. Setup,
+publishing and how it works: **`ios/README.md`**.
+
+- `ios/www/` and `ios/*.xcodeproj` are generated and gitignored. Never edit them;
+  change the site or `ios/project.yml` instead.
+- This repo is public. Team ID, bundle-ID prefix and OTA host live only in the
+  gitignored `ios/Config/Local.xcconfig`.
+- Pages run at `arcade://app/`, not `https://`. Only `/api/*` is proxied to
+  games.ross.dev. A new file type needs an entry in both `BundleServer.swift` and
+  `scripts/pages-server.js`; a test keeps the two in step.
+- Logic belongs in `ios/Packages/ArcadeShell`, where `swift test` can reach it.
+  `.github/workflows/ios.yml` runs those tests and a simulator build.
 
 ## Offline Support (PWA)
 

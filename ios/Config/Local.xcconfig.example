@@ -1,0 +1,11 @@
+// Copy to Config/Local.xcconfig (gitignored) and fill in.
+
+// Your 10-character Apple Developer Team ID (developer.apple.com → Membership).
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Reverse-DNS prefix you own; the app becomes <prefix>.arcade. Changing it later
+// makes a different app, which starts with no saved games.
+BUNDLE_ID_PREFIX = com.yourname
+
+// Optional: where `ota publish` hosts builds (no https://).
+ARCADE_OTA_HOST = ota.example.com

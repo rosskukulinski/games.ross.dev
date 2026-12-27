@@ -1,0 +1,6 @@
+{
+  "app": "arcade",
+  "project": "ios/Arcade.xcodeproj",
+  "scheme": "Arcade",
+  "configuration": "Release"
+}

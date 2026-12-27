@@ -1,0 +1,60 @@
+name: iOS app
+
+# Tests and builds the native app, unsigned. Publishing is done by hand; see
+# ios/README.md.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'ios/**'
+      - 'scripts/pages-server.js' # its content types are checked against the app's
+      - '.github/workflows/ios.yml'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Test and build
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Swift tests and type-check
+        run: npm run ios:typecheck
+
+      # The landing page stands in for the whole site: this checks the app, and
+      # preview.yml already builds the games.
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cp -R landing ios/www
+          npm run ios:project
+
+      - name: Build for the simulator
+        run: |
+          xcodebuild -version
+          npm run ios:build-sim -- -quiet -derivedDataPath ios/build
+
+      - name: Launch on an iPad simulator
+        run: |
+          app=ios/build/Build/Products/Debug-iphonesimulator/Arcade.app
+          test -f "$app/www/arcade/arcade.js"
+          udid=$(xcrun simctl list devices available --json |
+            jq -r '[.devices[][] | select(.name | startswith("iPad"))][0].udid')
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$app"
+          xcrun simctl launch "$udid" com.example.arcade
+          sleep 20
+          xcrun simctl io "$udid" screenshot launch.png
+          # Fails if the app has crashed since it was launched.
+          xcrun simctl spawn "$udid" launchctl list | grep com.example.arcade
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: launch-screenshot
+          path: launch.png

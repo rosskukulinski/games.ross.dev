@@ -1,0 +1,15 @@
+// Shared build settings for the Arcade app target.
+//
+// This repo is public: put your own values in Config/Local.xcconfig (gitignored;
+// copy the .example). `ota publish` also reads DEVELOPMENT_TEAM from there.
+
+BUNDLE_ID_PREFIX = com.example
+DEVELOPMENT_TEAM =
+// Host of the ota install server. The expiry banner links to https://<host>/arcade
+// when this is set.
+ARCADE_OTA_HOST =
+// Host the leaderboard API is proxied to. Blank means games.ross.dev; set it to a
+// preview deployment to test against that instead.
+ARCADE_API_HOST =
+
+#include? "Local.xcconfig"
