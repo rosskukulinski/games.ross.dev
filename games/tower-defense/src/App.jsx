@@ -53,6 +53,8 @@ export default function App() {
   }, []);
 
   const initGame = useCallback(() => {
+    // the arcade score card from the last game shouldn't sit over the new one
+    window.Arcade?.dismiss?.();
     resetIds();
     gs.current = createGameState(START_GOLD, START_LIVES);
     setGold(START_GOLD);

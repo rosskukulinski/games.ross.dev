@@ -400,6 +400,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 /* ---------------------------------------------------------------- narrow */
 
 @media (max-width: 900px) {
+  /* Room to scroll the tray clear of the arcade's back button, bottom-left. */
+  .game-layout { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .game-area { grid-template-columns: minmax(0, 1fr); }
 
   /* On a tablet the tray sits under the board, laid out side by side. */
