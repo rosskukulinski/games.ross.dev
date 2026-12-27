@@ -236,11 +236,12 @@ describe('GET /api/recent and /api/leaderboard', () => {
     assert.deepEqual(standings.map((p) => p.rank), [1, 1, 3]);
   });
 
-  test('leaderboard survives rows for games that are not in the registry', async () => {
+  test('leaderboard gives no points for games that are not in the registry', async () => {
     for (const game of ['pinball', 'retired', 'constructor', '__proto__']) {
       await insert(db, { ...SCORE, game });
     }
-    const { games } = await read(await getLeaderboard(env));
+    const { games, standings } = await read(await getLeaderboard(env));
     assert.deepEqual(games.map((g) => g.slug), ['pinball']);
+    assert.equal(standings[0].points, 110);
   });
 });
