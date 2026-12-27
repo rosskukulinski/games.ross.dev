@@ -26,8 +26,11 @@ play). It lives in the game directory on purpose — the build cache only hashes
 `games/<slug>/`, so rules changes must live there to invalidate it.
 
 It deploys twice: `air-hockey-server` from `main`, and
-`air-hockey-server-preview` from every PR, so a preview client never joins a
-room on the production server. Each build is pointed at the right one by the
+`air-hockey-server-preview` from PRs, so a preview client never joins a room on
+the production server. The preview Worker is shared by every PR, so it only
+redeploys for PRs that touch `multiplayer-server/` or `games/*/src/shared/`.
+Otherwise a PR from `main` would try to undo migrations an open multiplayer PR
+had already applied, which Cloudflare rejects. Each build is pointed at the right one by the
 `MP_SERVER_URL` / `MP_PREVIEW_SERVER_URL` repository variables.
 
 The API token needs `Workers Scripts: Edit`, which is separate from the
@@ -120,7 +123,45 @@ git. Without it the API returns 503 and the games play normally.
 `scripts/build-all.js` handles the full build:
 - For each game with a `package.json`: runs `npm ci && npm run build`, copies `dist/` output
 - For static games (ojoj): copies files directly
+- Injects the shared back button into every built game page (see below)
 - Copies `landing/` to `dist/` root
+
+## Leaving a Game
+
+Installed on the Home Screen there is no browser chrome, so a game with no exit
+of its own traps the player — and no game has one of its own. Every built game
+page therefore gets a *‹ Arcade* button in the top-left corner, which asks for
+confirmation and then returns to `/`.
+
+`landing/arcade/home-button.js` is the whole implementation, served at
+`/arcade/home-button.js` and shared by every game. `scripts/build-all.js`
+injects the script tag into each `dist/<game>/**/*.html` after the game builds,
+so **a new game needs no back-button code of its own** — and Vite never sees
+the absolute path, which it would otherwise fail to resolve.
+
+Because the injected tag is a fixed one-liner, editing the button's code never
+requires rebuilding a game; only changing the tag itself does, and editing
+`build-all.js` already rebuilds everything.
+
+A game whose own UI already holds that corner moves the button with one line in
+its `index.html`:
+
+```html
+<meta name="arcade-home-button" content="bottom-left" />
+```
+
+`top-left` (default), `top-right`, `bottom-left`, `bottom-right`, or `off` for a
+game that grows a real arcade exit of its own. The rule used so far: move it to
+a corner the game leaves free, and where a game holds all four (robot-rally,
+treasure-hunt-island) leave it at the default and accept that it sits over a
+score pill. Prefer covering a read-only panel over a control — bottom-left is
+a joystick in robot-rally and touch controls in treasure-hunt-island.
+
+The button only draws itself in an installed app (`display-mode: standalone`
+and friends, or `navigator.standalone` on iOS). In an ordinary tab Safari's own
+back button already does the job, so a second one would just cover the game. It
+renders in a shadow root — like `arcade.js` — so no game's CSS can reach it, and
+it sits inside `env(safe-area-inset-*)` to clear the notch.
 
 ## Deployment
 
@@ -130,16 +171,21 @@ git. Without it the API returns 503 and the games play normally.
 
 ## Offline Support (PWA)
 
-The whole arcade is installable and plays offline — no network needed after the
-first visit.
+The whole arcade is installable and plays offline, once the visitor asks for it
+with the *Save games for offline play* button in the header. The download is
+opt-in on purpose — it is tens of megabytes — and the choice is remembered in
+`localStorage` (`arcade-offline-enabled`), so later visits top the cache back
+up on their own after a new build.
 
 - `scripts/sw-template.js` is the service worker source. `scripts/build-all.js`
   injects the full `dist/` file list and a content-hash version into it and
   writes `dist/sw.js` on **every** build (never edit `dist/sw.js` by hand).
 - One worker at the site root covers the landing page *and* every game, so
   games need no offline code of their own.
-- `landing/offline.js` registers the worker, starts the download of every game,
-  and renders the progress pill in the header.
+- `landing/offline.js` registers the worker on every visit (so anything already
+  cached keeps working), but only starts the download once the user opts in. It
+  also renders the progress line and the install tip, both of which stay hidden
+  until then.
 - `landing/manifest.webmanifest` + `landing/icons/app/` make it installable.
   Regenerate the icons with `node scripts/generate-icons.js`.
 - A new build changes the version hash, which installs a fresh worker and drops
@@ -149,8 +195,8 @@ first visit.
 iPad — Share → *Add to Home Screen*. On iOS this step matters: Safari evicts
 site data for tabs unused for 7 days, but home screen web apps keep theirs.
 
-**Verifying**: `npm run build && npm run verify:offline` precaches, kills the
-server, and loads every game from cache alone. Run it after touching anything
+**Verifying**: `npm run build && npm run verify:offline` clicks the save
+button, precaches, kills the server, and loads every game from cache alone. Run it after touching anything
 in the offline path. It serves through `scripts/pages-server.js`, which
 imitates Cloudflare Pages — `npx serve dist` does **not**, and the difference
 hides real bugs (see below).
