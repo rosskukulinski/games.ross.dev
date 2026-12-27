@@ -28,9 +28,11 @@ CI: `.github/workflows/preview.yml` runs on every PR. The **`preview`** job
 builds everything with `node scripts/build-all.js` and deploys to
 `<branch>.games-ross-dev.pages.dev`; the **`worker`** job typechecks and deploys
 the preview Worker only when `multiplayer-server/` or `games/*/src/shared/`
-changed. Both must be green and you should play the preview URL before asking
-for review — there is no branch protection, so nothing else stops a red PR
-from merging. Merging to `main` deploys production (`deploy.yml`).
+changed. Both must be green, and play the preview URL before asking for
+review. A ruleset on `main` also requires the **`agent-dispatch/merge-gate`**
+commit status, which the factory's merge gate sets only after the reviewer
+agent has marked the PR `lgtm` and CI is green on that commit (Ross can bypass
+it as admin). Merging to `main` deploys production (`deploy.yml`).
 
 ## Things to get right (the common traps)
 
