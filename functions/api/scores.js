@@ -14,6 +14,18 @@ import {
 
 const MAX_META_BYTES = 512;
 
+/** `meta` as JSON, or null when it is missing, too large or nested too deeply. */
+function encodeMeta(meta) {
+  if (!meta || typeof meta !== 'object') return null;
+  try {
+    const encoded = JSON.stringify(meta);
+    return encoded.length <= MAX_META_BYTES ? encoded : null;
+  } catch {
+    // JSON.parse accepts deeper nesting than JSON.stringify can write back.
+    return null;
+  }
+}
+
 export async function onRequestPost({ request, env }) {
   const unconfigured = requireDb(env);
   if (unconfigured) return unconfigured;
@@ -28,25 +40,23 @@ export async function onRequestPost({ request, env }) {
   } catch {
     return json({ error: 'bad_request', message: 'Body must be JSON.' }, 400);
   }
+  if (!body || typeof body !== 'object') {
+    return json({ error: 'bad_request', message: 'Body must be a JSON object.' }, 400);
+  }
 
   const player = normalizeName(body.name);
   if (!player) {
     return json({ error: 'bad_request', message: 'A name is required.' }, 400);
   }
 
-  const slug = String(body.game || '');
+  const slug = typeof body.game === 'string' ? body.game : '';
   const check = validateSubmission(slug, body.value);
   if (check.error) {
     return json({ error: 'bad_request', message: check.error }, 400);
   }
 
   const variant = typeof body.variant === 'string' ? body.variant.slice(0, 64) : '';
-
-  let meta = null;
-  if (body.meta && typeof body.meta === 'object') {
-    const encoded = JSON.stringify(body.meta);
-    if (encoded.length <= MAX_META_BYTES) meta = encoded;
-  }
+  const meta = encodeMeta(body.meta);
 
   const now = Date.now();
   const ipHash = await hashIp(request, env);

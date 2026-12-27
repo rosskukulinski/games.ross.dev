@@ -7,6 +7,17 @@ import { GAMES, compareScores, pointsForRank } from '../../landing/arcade/games.
 
 export { GAMES };
 
+/**
+ * Look up a game in the registry, or undefined when it isn't listed.
+ *
+ * Use this for any slug that came from a request or the database. A plain
+ * `GAMES[slug]` also finds inherited properties such as `constructor` and
+ * `__proto__`, which would then pass for games with no score limits.
+ */
+export function findGame(slug) {
+  return Object.hasOwn(GAMES, slug) ? GAMES[slug] : undefined;
+}
+
 const MAX_NAME_LENGTH = 16;
 
 // Generous enough that a family never notices, tight enough that a script
@@ -63,12 +74,16 @@ export function isForeignOrigin(request) {
  */
 export function normalizeName(raw) {
   if (typeof raw !== 'string') return null;
-  // Strip control characters, then collapse runs of whitespace.
+  // Strip control characters and stray halves of emoji (surrogates), then
+  // collapse runs of whitespace. The cut can leave a trailing space or split an
+  // emoji, so tidy the end again: otherwise the same name gets a second key.
   const name = raw
-    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/[\u0000-\u001F\u007F]|\p{Surrogate}/gu, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, MAX_NAME_LENGTH);
+    .slice(0, MAX_NAME_LENGTH)
+    .replace(/\p{Surrogate}$/u, '')
+    .trim();
   if (!name) return null;
   return { key: name.toLowerCase(), name };
 }
@@ -78,17 +93,17 @@ export function normalizeName(raw) {
  * Returns `{ value }` or `{ error }`.
  */
 export function validateSubmission(slug, value) {
-  const game = GAMES[slug];
+  const game = findGame(slug);
   if (!game) return { error: `Unknown game "${slug}"` };
 
-  const num = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(num)) return { error: 'Score must be a finite number' };
+  // No coercion: Number() turns null, '' and [] into 0, and true into 1.
+  if (!Number.isFinite(value)) return { error: 'Score must be a finite number' };
 
   const min = game.min ?? 0;
-  if (num < min) return { error: `Score below the minimum for this game (${min})` };
-  if (num > game.max) return { error: `Score above the maximum for this game (${game.max})` };
+  if (value < min) return { error: `Score below the minimum for this game (${min})` };
+  if (value > game.max) return { error: `Score above the maximum for this game (${game.max})` };
 
-  return { value: num };
+  return { value };
 }
 
 /**
@@ -221,7 +236,7 @@ export async function buildLeaderboard(db) {
 
   const byGame = new Map();
   for (const row of results || []) {
-    if (!GAMES[row.game]) continue; // a retired game still in the table
+    if (!findGame(row.game)) continue; // a retired game still in the table
     if (!byGame.has(row.game)) byGame.set(row.game, []);
     byGame.get(row.game).push({
       playerKey: row.playerKey,

@@ -11,9 +11,11 @@
     "clean": "rm -rf dist",
     "dev:api": "wrangler pages dev dist --d1 DB=arcade-scores",
     "db:local": "wrangler d1 execute DB --local -c db/wrangler.dev.toml --persist-to .wrangler/state --file db/migrations/0001_init.sql -y",
-    "db:migrate": "wrangler d1 execute arcade-scores --remote --file db/migrations/0001_init.sql"
+    "db:migrate": "wrangler d1 execute arcade-scores --remote --file db/migrations/0001_init.sql",
+    "test": "node --test --test-reporter=spec --experimental-test-coverage --test-coverage-include='functions/**' 'tests/**/*.test.mjs'"
   },
   "devDependencies": {
+    "fast-check": "^4.11.1",
     "wrangler": "^4.118.0"
   }
 }

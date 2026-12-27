@@ -69,6 +69,39 @@ jobs:
           workingDirectory: multiplayer-server
           command: deploy --env preview
 
+  # Unit and property tests for the score API in functions/. No secrets and no
+  # deploy. Coverage is reported in the job summary, not enforced.
+  test:
+    name: Test score API
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        # `shell: bash` turns on pipefail, so a failing test still fails the
+        # step when its output goes through tee.
+        shell: bash
+        run: npm test | tee test-output.txt
+
+      - name: Add coverage to the job summary
+        if: always()
+        run: |
+          {
+            echo '### Score API coverage'
+            echo '```'
+            sed -n '/start of coverage report/,/end of coverage report/p' test-output.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   preview:
     runs-on: ubuntu-latest
     permissions:

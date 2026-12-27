@@ -13,10 +13,11 @@ new game, follow `.claude/commands/new-game.md` end to end.
 
 ## Definition of done
 
-There is no unit-test suite. A change is complete only when these pass
-locally (Node 22):
+The only automated tests cover the score API (`functions/`); the games have
+none. A change is complete only when these pass locally (Node 22):
 
 ```bash
+npm ci && npm test                           # if you touched functions/, db/migrations/, landing/arcade/games.js or tests/
 cd games/<slug> && npm ci && npm run build   # the game you touched; TS games run `tsc && vite build`, so type errors fail it
 npm run build                                # from the root: changed games + landing → dist/; note the total size it prints
 npm run build:force                          # instead, if you touched scripts/build-all.js, scripts/sw-template.js or landing/arcade/
@@ -28,8 +29,9 @@ CI: `.github/workflows/preview.yml` runs on every PR. The **`preview`** job
 builds everything with `node scripts/build-all.js` and deploys to
 `<branch>.games-ross-dev.pages.dev`; the **`worker`** job typechecks and deploys
 the preview Worker only when `multiplayer-server/` or `games/*/src/shared/`
-changed. Both must be green, and play the preview URL before asking for
-review. A ruleset on `main` also requires the **`agent-dispatch/merge-gate`**
+changed; the **`test`** job runs `npm test` and puts the coverage table in its
+job summary (reported, not enforced). All three must be green, and play the
+preview URL before asking for review. A ruleset on `main` also requires the **`agent-dispatch/merge-gate`**
 commit status, which the factory's merge gate sets only after the reviewer
 agent has marked the PR `lgtm` and CI is green on that commit (Ross can bypass
 it as admin). Merging to `main` deploys production (`deploy.yml`).
