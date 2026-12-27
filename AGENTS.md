@@ -20,12 +20,13 @@ locally (Node 22):
 cd games/<slug> && npm ci && npm run build   # the game you touched; TS games run `tsc && vite build`, so type errors fail it
 npm run build                                # from the root: changed games + landing → dist/; note the total size it prints
 npm run build:force                          # instead, if you touched scripts/build-all.js, scripts/sw-template.js or landing/arcade/
-npm run verify:offline                       # if you touched anything in the offline path (needs playwright installed)
+npm run verify:offline                       # after the build: opens every game from the offline cache (first: npm ci && npx playwright install chromium)
 cd multiplayer-server && npm ci && npm run typecheck   # if you touched multiplayer-server/ or games/*/src/shared/
 ```
 
 CI: `.github/workflows/preview.yml` runs on every PR. The **`preview`** job
-builds everything with `node scripts/build-all.js` and deploys to
+builds everything with `node scripts/build-all.js`, runs
+`npm run verify:offline` (a game that crashes on load fails it) and deploys to
 `<branch>.games-ross-dev.pages.dev`; the **`worker`** job typechecks and deploys
 the preview Worker only when `multiplayer-server/` or `games/*/src/shared/`
 changed. Both must be green, and play the preview URL before asking for

@@ -195,8 +195,9 @@ iPad — Share → *Add to Home Screen*. On iOS this step matters: Safari evicts
 site data for tabs unused for 7 days, but home screen web apps keep theirs.
 
 **Verifying**: `npm run build && npm run verify:offline` clicks the save
-button, precaches, kills the server, and loads every game from cache alone. Run it after touching anything
-in the offline path. It serves through `scripts/pages-server.js`, which
+button, precaches, kills the server, and loads every game from cache alone. Run
+`npm ci && npx playwright install chromium` once first. CI runs it on every PR,
+so a game that builds but crashes on load fails there. It serves through `scripts/pages-server.js`, which
 imitates Cloudflare Pages — `npx serve dist` does **not**, and the difference
 hides real bugs (see below).
 

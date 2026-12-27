@@ -116,6 +116,23 @@ jobs:
           # falls back to <origin>/mp and then to solo-vs-bot.
           VITE_MP_SERVER_URL: ${{ vars.MP_PREVIEW_SERVER_URL }}
 
+      - name: Restore Playwright browser
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # Opens every game from the offline cache, so one that builds but crashes
+      # on load fails here.
+      - name: Verify every game loads offline
+        timeout-minutes: 5
+        run: npm run verify:offline
+
       - name: Deploy preview to Cloudflare Pages
         id: deploy
         uses: cloudflare/wrangler-action@v4

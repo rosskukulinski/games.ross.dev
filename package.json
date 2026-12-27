@@ -14,6 +14,7 @@
     "db:migrate": "wrangler d1 execute arcade-scores --remote --file db/migrations/0001_init.sql"
   },
   "devDependencies": {
+    "playwright": "1.66.1",
     "wrangler": "^4.118.0"
   }
 }
