@@ -5,3 +5,8 @@ dist/
 .playwright-mcp/
 .build-cache.json
 .dev.vars
+ios/www/
+ios/*.xcodeproj
+ios/Config/Local.xcconfig
+ios/build/
+ios/Packages/*/.build/

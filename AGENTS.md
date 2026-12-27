@@ -13,7 +13,7 @@ new game, follow `.claude/commands/new-game.md` end to end.
 
 ## Definition of done
 
-There is no unit-test suite. A change is complete only when these pass
+Only the native app (`ios/`) has a unit-test suite. A change is complete only when these pass
 locally (Node 22):
 
 ```bash
@@ -21,6 +21,7 @@ cd games/<slug> && npm ci && npm run build   # the game you touched; TS games ru
 npm run build                                # from the root: changed games + landing → dist/; note the total size it prints
 npm run build:force                          # instead, if you touched scripts/build-all.js, scripts/sw-template.js or landing/arcade/
 npm run verify:offline                       # if you touched anything in the offline path (needs playwright installed)
+npm run ios:typecheck                        # if you touched ios/ or the file types in scripts/pages-server.js (macOS only)
 cd multiplayer-server && npm ci && npm run typecheck   # if you touched multiplayer-server/ or games/*/src/shared/
 ```
 
@@ -28,7 +29,8 @@ CI: `.github/workflows/preview.yml` runs on every PR. The **`preview`** job
 builds everything with `node scripts/build-all.js` and deploys to
 `<branch>.games-ross-dev.pages.dev`; the **`worker`** job typechecks and deploys
 the preview Worker only when `multiplayer-server/` or `games/*/src/shared/`
-changed. Both must be green, and play the preview URL before asking for
+changed. `.github/workflows/ios.yml` tests and builds the native app when `ios/`
+changes. All must be green, and play the preview URL before asking for
 review. A ruleset on `main` also requires the **`agent-dispatch/merge-gate`**
 commit status, which the factory's merge gate sets only after the reviewer
 agent has marked the PR `lgtm` and CI is green on that commit (Ross can bypass
@@ -42,3 +44,4 @@ it as admin). Merging to `main` deploys production (`deploy.yml`).
 - **Offline rules:** no external URLs (CDN scripts, Google Fonts) — self-host as in `landing/fonts.css`. Safari-only failures (redirected responses, `Range` requests) are caught only by `verify:offline`, never by a passing page load.
 - **Don't add an exit or home button to a game.** `build-all.js` injects the shared *‹ Arcade* button into every built page; if it covers a control, move it with `<meta name="arcade-home-button" content="bottom-left">`.
 - **Multiplayer:** the preview Worker is shared by every open PR, so a Durable Object migration in `multiplayer-server/` affects them all. `functions/` must stay at the repo root; the D1 `DB` binding is configured in the Cloudflare dashboard, not in git, and the API returns 503 without it.
+- **Never run `npm run ios:publish`.** It signs and ships the native app to the family's iPads; only Ross does that. See `ios/README.md`.
