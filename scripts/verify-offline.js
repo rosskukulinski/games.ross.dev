@@ -12,41 +12,44 @@
  * /index.html, which hides the "Response served by service worker has
  * redirections" failure that Safari — and only Safari — raises.
  *
- * Needs Playwright's Chromium (`npx playwright install chromium`).
+ * Needs Playwright's Chromium (`npm ci && npx playwright install chromium`).
+ *
+ * Nothing here may wait on animation frames: headless Chromium delivers none on
+ * some machines, and Playwright's `click` and default `waitForFunction` polling
+ * both hang without them.
  */
 
 const { spawn } = require('child_process');
-const { execSync } = require('child_process');
+const { once } = require('events');
 const path = require('path');
 
-function loadPlaywright() {
-  try {
-    return require('playwright');
-  } catch {}
-  try {
-    const globalRoot = execSync('npm root -g', { encoding: 'utf8' }).trim();
-    return require(path.join(globalRoot, 'playwright'));
-  } catch {}
-  console.error('❌ Playwright not found. Install it with:\n   npm i -g playwright && npx playwright install chromium');
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('❌ Playwright not found. Install it with:\n   npm ci && npx playwright install chromium');
   process.exit(1);
 }
-
-const { chromium } = loadPlaywright();
 
 const PORT = Number(process.env.PORT || 8130);
 const BASE = `http://localhost:${PORT}`;
 const GAMES = require('./games-list.js');
+const CONCURRENCY = 4;
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-(async () => {
-  const server = spawn(process.execPath, [path.join(__dirname, 'pages-server.js')], {
-    env: { ...process.env, PORT: String(PORT) },
-    stdio: 'ignore',
-  });
-  await wait(1000);
+const answers = () => fetch(BASE).then(() => true, () => false);
 
-  const browser = await chromium.launch();
+async function waitForServer(server) {
+  for (const deadline = Date.now() + 15000; Date.now() < deadline; await wait(50)) {
+    if (server.exitCode !== null) throw new Error('server exited before answering');
+    if (await answers()) return;
+  }
+  throw new Error(`server did not answer on ${BASE}`);
+}
+
+/** Runs every check and returns the names of the ones that failed. */
+async function verify(browser, stopServer) {
   const context = await browser.newContext();
   const page = await context.newPage();
 
@@ -61,11 +64,16 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   console.log('→ precaching');
   await page.goto(`${BASE}/`, { waitUntil: 'load' });
   // The download is opt-in, so a real visitor's click is what starts it.
-  await page.click('#offline-save');
+  // Dispatched rather than clicked, so check what `click` would have checked.
+  const save = page.locator('#offline-save');
+  if (!(await save.isVisible()) || !(await save.isEnabled())) {
+    throw new Error('#offline-save is not visible and enabled — is dist/ built?');
+  }
+  await save.dispatchEvent('click');
   await page.waitForFunction(
     () => document.querySelector('#offline-status')?.classList.contains('is-done'),
     null,
-    { timeout: 300000 }
+    { timeout: 300000, polling: 200 }
   );
 
   const { name, entries } = await page.evaluate(async () => {
@@ -95,8 +103,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   console.log('\n→ killing the server: only the cache can answer now');
-  server.kill('SIGKILL');
-  await wait(1000);
+  await stopServer();
 
   const reachable = await page.evaluate(async () => {
     try {
@@ -113,7 +120,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     console.log('   origin is down\n');
   }
 
-  for (const label of ['', ...GAMES]) {
+  async function checkPage(label) {
     const url = `${BASE}/${label}${label ? '/' : ''}`;
     const testPage = await context.newPage();
     const problems = [];
@@ -131,10 +138,27 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     }
 
     const ok = problems.length === 0 && detail.startsWith('200');
-    if (!ok) failures.push(label || 'landing');
-    console.log(`${ok ? '✅' : '❌'} ${(label || 'landing').padEnd(22)} ${detail}${problems.length ? ` — ${problems[0]}` : ''}`);
     await testPage.close();
+    const line = `${ok ? '✅' : '❌'} ${(label || 'landing').padEnd(22)} ${detail}${problems.length ? ` — ${problems[0]}` : ''}`;
+    return { ok, line };
   }
+
+  // A few at a time, reported in list order however they finish.
+  const labels = ['', ...GAMES];
+  const results = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: CONCURRENCY }, async () => {
+      while (next < labels.length) {
+        const i = next++;
+        results[i] = await checkPage(labels[i]);
+      }
+    })
+  );
+  results.forEach(({ ok, line }, i) => {
+    if (!ok) failures.push(labels[i] || 'landing');
+    console.log(line);
+  });
 
   // Safari asks for media with a Range header and rejects a plain 200.
   const range = await page.evaluate(async () => {
@@ -153,7 +177,41 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     console.log('✅ nothing reaches off-origin');
   }
 
-  await browser.close();
+  return failures;
+}
+
+(async () => {
+  // Someone else's server would be checked in place of this dist/.
+  if (await answers()) {
+    console.error(`❌ port ${PORT} is already in use — set PORT to a free one`);
+    process.exit(1);
+  }
+
+  const server = spawn(process.execPath, [path.join(__dirname, 'pages-server.js')], {
+    env: { ...process.env, PORT: String(PORT) },
+    stdio: 'ignore',
+  });
+  const exited = once(server, 'exit');
+  const stopServer = () => {
+    server.kill('SIGKILL');
+    return exited;
+  };
+  // Covers every way out, including Ctrl-C (Playwright does the same for the browser).
+  process.on('exit', stopServer);
+
+  let browser;
+  let failures;
+  try {
+    await waitForServer(server);
+    browser = await chromium.launch();
+    failures = await verify(browser, stopServer);
+  } catch (err) {
+    console.error(`❌ ${err.message}`);
+    failures = ['could not finish'];
+  } finally {
+    await browser?.close();
+    await stopServer();
+  }
 
   console.log(failures.length ? `\n💥 failed: ${failures.join(', ')}` : '\n🎉 offline verified');
   process.exit(failures.length ? 1 : 0);
