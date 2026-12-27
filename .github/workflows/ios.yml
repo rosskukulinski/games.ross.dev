@@ -53,7 +53,7 @@ jobs:
           # Fails if the app has crashed since it was launched.
           xcrun simctl spawn "$udid" launchctl list | grep com.example.arcade
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: launch-screenshot
